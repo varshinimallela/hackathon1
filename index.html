@@ -1,0 +1,956 @@
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClaimGuard AI — Claim Denial Prevention</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&amp;display=swap" rel="stylesheet">
+    <style>
+      :root {
+        --navy:#092a4f; --ink:#16263a; --muted:#66758a; --line:#dce5ee;
+        --canvas:#f3f7fb; --blue:#1479d0; --blue-soft:#eaf4ff; --teal:#087e75;
+        --green:#16835c; --green-soft:#e9f7f0; --amber:#ba7515; --amber-soft:#fff6df;
+        --red:#c53d4b; --red-soft:#fff0f1; --white:#ffffff; --radius:14px;
+      }
+      * { box-sizing:border-box; }
+      body { margin:0; font-family:"Plus Jakarta Sans",sans-serif; color:var(--ink); background:var(--canvas); }
+      button, input, select { font:inherit; }
+      button { cursor:pointer; }
+      button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid rgba(20,121,208,.28); outline-offset:2px; }
+      .app-shell { min-height:100vh; width:100%; background:var(--canvas); }
+      .sidebar { background:var(--navy); width:270px; position:fixed; inset:0 auto 0 0; color:#dceafb; z-index:30; display:flex; flex-direction:column; padding:24px 14px 16px; transition:transform .25s ease; }
+      .brand-mark { width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#29a9f4,#51dbb7); display:grid;place-items:center; color:#04274a; box-shadow:0 7px 18px #06213d; }
+      .nav-group { margin-top:25px; }
+      .nav-label { color:#8dabc8; font-size:10px; font-weight:800; letter-spacing:.13em; padding:0 12px 8px; text-transform:uppercase; }
+      .nav-item { width:100%; border:0; background:transparent; color:#c7d7e8; padding:10px 12px; border-radius:10px; display:flex; gap:11px; align-items:center; text-align:left; font-size:13px; font-weight:600; margin:2px 0; transition:.18s; }
+      .nav-item:hover { background:rgba(255,255,255,.08); color:white; }
+      .nav-item.active { background:#fff; color:var(--navy); box-shadow:0 5px 14px rgba(0,0,0,.14); }
+      .main-wrap { margin-left:270px; min-height:100vh; }
+      .topbar { height:74px; padding:0 34px; display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,.87); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; backdrop-filter:blur(12px); }
+      .page { padding:30px 34px 48px; max-width:1660px; margin:0 auto; }
+      .view { display:none; opacity:0; transform:translateY(6px); }
+      .view.active { display:block; animation:viewReveal .25s ease both; }
+      @keyframes viewReveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+      .claim-highlight td{animation:claimHighlight 1s ease both}@keyframes claimHighlight{0%{background:#eaf4ff}100%{background:#fff}}
+      .risk-visual{margin-top:14px;padding:12px;border:1px solid #dce5ee;border-radius:11px;background:#fff}
+      .risk-track{height:7px;border-radius:99px;background:#e9eff4;overflow:hidden;margin-top:5px}.risk-fill{height:100%;border-radius:inherit;transition:width .7s cubic-bezier(.22,.8,.28,1)}
+      .sim-impact{opacity:0;transform:translateY(3px);display:inline-block;transition:.2s ease;color:#16835c;font-weight:800}.sim-option input:checked ~ .sim-impact{opacity:1;transform:none}
+      .success-state{animation:successGlow 2.4s ease-in-out infinite}@keyframes successGlow{50%{box-shadow:0 0 0 5px rgba(22,131,92,.08),0 8px 26px rgba(22,131,92,.12)}}
+      .factor-body{max-height:0;overflow:hidden;opacity:0;transition:max-height .25s ease,opacity .2s ease;padding-top:0;padding-bottom:0}.factor.open .factor-body{max-height:180px;opacity:1;padding:0 15px 15px}
+      .eyebrow { color:var(--blue); font-size:11px; text-transform:uppercase; font-weight:800; letter-spacing:.12em; }
+      .page-title { font-family:"Source Serif 4",serif; font-size:34px; line-height:1.1; color:var(--navy); margin:4px 0 7px; }
+      .subtle { color:var(--muted); font-size:13px; line-height:1.55; }
+      .panel { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 8px 26px rgba(20,47,77,.045); }
+      .hero { background:linear-gradient(112deg,#092a4f 0%,#0d4779 63%,#126a9a 100%); color:#fff; position:relative; overflow:hidden; }
+      .hero:after { content:""; position:absolute; width:390px;height:390px; right:-90px;top:-205px; border:1px solid rgba(128,221,255,.3);border-radius:50%; box-shadow:0 0 0 36px rgba(128,221,255,.07),0 0 0 74px rgba(128,221,255,.05); }
+      .hero-inner { position:relative;z-index:1;padding:30px; display:flex; justify-content:space-between; gap:20px; align-items:end; }
+      .btn-primary,.btn-secondary,.btn-quiet { border-radius:10px; padding:10px 15px; border:1px solid transparent; font-size:12px; font-weight:800; transition:.18s; display:inline-flex;align-items:center;justify-content:center;gap:8px; }
+      .btn-primary { background:#fff;color:var(--navy); box-shadow:0 5px 16px rgba(0,0,0,.18); }
+      .btn-primary:hover { transform:translateY(-1px); background:#eaf7ff; }
+      .btn-secondary { background:transparent;color:#dff5ff;border-color:rgba(255,255,255,.42); }
+      .btn-secondary:hover { background:rgba(255,255,255,.1); }
+      .btn-quiet { background:#fff;color:var(--blue);border-color:var(--line); }
+      .btn-quiet:hover { border-color:#92c5ee;background:var(--blue-soft); }
+      .kpi { padding:19px; min-height:136px; position:relative; overflow:hidden; }
+      .kpi:hover { transform:translateY(-2px); box-shadow:0 12px 28px rgba(20,47,77,.08); transition:.2s; }
+      .metric { font-size:27px;letter-spacing:-.04em;font-weight:800;color:var(--navy);margin:8px 0 6px; }
+      .trend-up { color:var(--green);font-size:11px;font-weight:800; }.trend-warn { color:var(--amber);font-size:11px;font-weight:800; }
+      .status { border-radius:99px;padding:5px 9px;font-size:10px;font-weight:800;white-space:nowrap;display:inline-flex;align-items:center;gap:5px; }
+      .low {background:var(--green-soft);color:var(--green)} .medium {background:var(--amber-soft);color:var(--amber)} .high {background:var(--red-soft);color:var(--red)} .neutral {background:var(--blue-soft);color:var(--blue)}
+      .grid-kpi { display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0; }
+      .dashboard-grid { display:grid;grid-template-columns:1.5fr .85fr;gap:18px;margin-top:18px; }
+      .section-heading { font-size:15px;font-weight:800;color:var(--navy); }.section-note {font-size:11px;color:var(--muted);}
+      .chart-box { height:265px;padding:19px; }
+      .ai-insight { padding:23px;background:linear-gradient(145deg,#eef8ff,#fff); border-left:4px solid var(--blue); }
+      .risk-ring { width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--red) 0 78%, #e9eff4 78% 100%);display:grid;place-items:center;position:relative; transition:background .9s ease; }
+      .risk-ring:before { content:"";position:absolute;inset:12px;border-radius:50%;background:white; }.risk-ring > div {position:relative;text-align:center;}
+      .table-wrap { overflow-x:auto; }.data-table {width:100%;border-collapse:collapse;min-width:900px;}.data-table th {background:#f8fafc;color:#708095;font-size:10px;text-align:left;letter-spacing:.07em;text-transform:uppercase;padding:12px 14px;border-bottom:1px solid var(--line);}.data-table td {padding:14px;border-bottom:1px solid #edf1f5;font-size:12px;white-space:nowrap;}.data-table tr:hover td{background:#fbfdff;}
+      .form-section { padding:22px; }.form-section + .form-section {border-top:1px solid var(--line);}.form-title {font-size:14px;font-weight:800;color:var(--navy);margin-bottom:15px;}.form-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}.field label{display:block;font-size:11px;font-weight:800;color:#4d5e72;margin-bottom:6px;}.field input,.field select{width:100%;height:39px;border:1px solid #cfdbe7;border-radius:8px;padding:0 10px;background:#fff;color:var(--ink);font-size:12px;}.field input:focus,.field select:focus{border-color:var(--blue);outline:none;}
+      .stepper {display:flex;gap:0;margin:20px 0 22px;overflow:auto;}.step {min-width:160px;color:#8292a5;font-size:11px;font-weight:800;display:flex;align-items:center;gap:8px;}.step:after{content:"";height:1px;background:#cfdbe7;flex:1;margin-left:4px;}.step:last-child:after{display:none;}.step-dot{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:#e8eef4;font-size:10px;}.step.active{color:var(--blue)}.step.active .step-dot{background:var(--blue);color:white;}
+      .check-row {padding:13px 0;border-bottom:1px solid #edf1f5;display:flex;gap:12px;align-items:flex-start;}.check-icon{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;}.ok .check-icon{background:var(--green-soft);color:var(--green)}.warn .check-icon{background:var(--amber-soft);color:var(--amber)}.fail .check-icon{background:var(--red-soft);color:var(--red)}
+      .analysis-overlay {display:none;position:fixed;inset:0;background:rgba(4,26,49,.55);z-index:70;align-items:center;justify-content:center;padding:18px;}.analysis-overlay.open{display:flex;}.analysis-card{width:min(510px,100%);padding:30px;}.analysis-stage{padding:11px 0;border-bottom:1px solid #edf1f5;color:#526479;font-size:13px;opacity:.32;transition:.25s;}.analysis-stage.live{opacity:1;color:var(--blue);font-weight:700;}.analysis-stage.done{opacity:1;color:var(--green);font-weight:700;}
+      .result-layout{display:grid;grid-template-columns:.8fr 1.2fr;gap:18px;}.factor{border:1px solid var(--line);border-radius:11px;margin-top:10px;overflow:hidden;}.factor button{width:100%;border:0;background:#fff;padding:15px;text-align:left;display:flex;justify-content:space-between;align-items:center;}.factor-body{display:none;padding:0 15px 15px;color:var(--muted);font-size:12px;line-height:1.55;}.factor.open .factor-body{display:block;}
+      .sim-option{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #edf1f5;font-size:12px;font-weight:700;}.toggle{appearance:none;width:38px;height:22px;border-radius:99px;background:#cbd5df;position:relative;cursor:pointer;transition:.2s;}.toggle:before{content:"";width:16px;height:16px;border-radius:50%;background:#fff;position:absolute;top:3px;left:3px;transition:.2s;}.toggle:checked{background:var(--green)}.toggle:checked:before{transform:translateX(16px);}
+      .drawer{position:fixed;right:0;top:0;bottom:0;width:min(490px,100%);background:#fff;z-index:60;box-shadow:-15px 0 45px rgba(4,35,65,.18);transform:translateX(105%);transition:.28s ease;overflow:auto;padding:24px;}.drawer.open{transform:translateX(0);}.drawer-backdrop{display:none;position:fixed;inset:0;background:rgba(4,26,49,.4);z-index:55;}.drawer-backdrop.open{display:block;}
+      .toast{position:fixed;bottom:22px;right:22px;background:#092a4f;color:white;padding:13px 17px;border-radius:11px;box-shadow:0 10px 30px rgba(4,35,65,.28);font-size:12px;font-weight:700;z-index:90;transform:translateY(110px);transition:.25s;}.toast.show{transform:translateY(0);}
+      .skeleton{background:linear-gradient(90deg,#edf2f6 25%,#f8fafb 50%,#edf2f6 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:8px;}
+      .mobile-menu { display:none; }
+      .hero-health { min-width:250px; padding:18px; border:1px solid rgba(159,226,255,.25); border-radius:14px; background:rgba(3,29,57,.28); backdrop-filter:blur(8px); animation:floatIn .55s ease both; }
+      .health-score { font-family:"Source Serif 4",serif; font-size:42px; line-height:1; font-weight:700; }
+      .health-bar { height:6px; border-radius:99px; background:rgba(255,255,255,.16); overflow:hidden; }
+      .health-fill { height:100%; border-radius:inherit; transform-origin:left; animation:growBar .9s .25s ease both; }
+      .kpi { transition:transform .2s ease, box-shadow .2s ease; }
+      .kpi:hover .metric { color:var(--blue); }
+      .ai-insight .sparkle-pulse { animation:sparklePulse 2.2s ease-in-out infinite; }
+      .data-table tbody tr { transition:background .18s ease, transform .18s ease; cursor:pointer; }
+      .data-table tbody tr:hover { transform:translateX(2px); }
+      .analysis-card { animation:floatIn .35s ease both; }
+      .drawer.open .risk-ring { animation:scoreReveal .7s ease both; }
+      .risk-progress { transition:width .55s cubic-bezier(.22,.8,.28,1); }
+      .sim-option input:checked + .sim-check { opacity:1; transform:scale(1); }
+      .sim-check { opacity:0; transform:scale(.7); transition:.2s ease; color:var(--green); }
+      .readiness-bar-track { height:7px; border-radius:99px; background:#e9eff4; overflow:hidden; }
+      .readiness-bar-fill { height:100%; border-radius:inherit; transition:width .65s cubic-bezier(.22,.8,.28,1), background .4s ease; }
+      @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+      @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes shimmer{to{background-position:-200% 0}}@keyframes pulse{50%{opacity:.45}}@keyframes floatIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes growBar{from{transform:scaleX(0)}}@keyframes sparklePulse{50%{transform:scale(1.12);filter:drop-shadow(0 0 7px #65d6ff)}}@keyframes scoreReveal{from{transform:scale(.86);opacity:.4}to{transform:scale(1);opacity:1}}
+      @media(max-width:1100px){.grid-kpi{grid-template-columns:repeat(2,1fr)}.dashboard-grid,.result-layout{grid-template-columns:1fr}.form-grid{grid-template-columns:repeat(2,1fr)}}
+      @media(max-width:760px){.sidebar{transform:translateX(-105%);width:270px}.sidebar.open{transform:none}.main-wrap{margin-left:0}.topbar{height:64px;padding:0 17px}.page{padding:20px 16px 35px}.mobile-menu{display:inline-flex}.hide-mobile{display:none}.hero-inner{padding:23px;align-items:flex-start;flex-direction:column}.grid-kpi{grid-template-columns:1fr;gap:10px}.form-grid{grid-template-columns:1fr}.page-title{font-size:29px}.topbar-status{display:none}.step{min-width:135px}.drawer{width:100%}}
+    </style>
+    <meta property="og:image" content="https://bolt.new/static/og_default.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
+</head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="flex items-center gap-3 px-2">
+          <div class="brand-mark">
+            <i data-lucide="shield-check" style="width:20px"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-white text-sm">ClaimGuard AI</div>
+            <div class="text-[10px] text-[#8dabc8]">Revenue intelligence</div>
+          </div>
+        </div>
+        <nav class="flex-1 mt-2">
+          <div class="nav-group">
+            <div class="nav-label">Overview</div>
+            <button class="nav-item active" data-view="dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
+          </div>
+          <div class="nav-group">
+            <div class="nav-label">Intelligence</div>
+            <button class="nav-item" data-view="analyze"><i data-lucide="scan-search"></i><span>Analyze Claim</span></button>
+            <button class="nav-item" data-view="queue"><i data-lucide="list-checks"></i><span>Risk Queue</span></button>
+            <button class="nav-item" data-view="history"><i data-lucide="history"></i><span>Claim History</span></button>
+          </div>
+          <div class="nav-group">
+            <div class="nav-label">Insights</div>
+            <button class="nav-item" data-view="analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></button>
+            <button class="nav-item" data-view="reasons"><i data-lucide="circle-alert"></i><span>Denial Reasons</span></button>
+            <button class="nav-item" data-view="financial"><i data-lucide="indian-rupee"></i><span>Financial Impact</span></button>
+          </div>
+          <div class="nav-group">
+            <div class="nav-label">Resources</div>
+            <button class="nav-item" data-view="rules"><i data-lucide="book-open-check"></i><span>Policy Rules</span></button>
+            <button class="nav-item" data-view="help"><i data-lucide="circle-help"></i><span>Help &amp; AI Info</span></button>
+          </div>
+        </nav>
+        <div class="border-t border-[#315878] pt-3">
+          <div class="px-3 py-2 flex gap-2 items-center text-[10px] text-[#bce5d6] font-bold">
+            <span class="w-2 h-2 rounded-full bg-[#54d6a3] animate-pulse"></span><span>AI model online</span>
+          </div>
+          <div class="px-3 text-[10px] leading-5 text-[#91abc3]">
+            Model updated 2 hours ago
+          </div>
+          <button class="nav-item mt-3"><i data-lucide="settings"></i><span>Settings</span></button>
+          <div class="mt-2 px-3 py-2 rounded-xl bg-[#10395f] flex items-center gap-2">
+            <div class="w-7 h-7 rounded-full bg-[#80c8ed] text-[#092a4f] text-xs font-extrabold grid place-items-center">PS</div>
+            <div>
+              <div class="text-[11px] font-bold text-white">Provider Specialist</div>
+              <div class="text-[9px] text-[#a8c3d9]">Revenue Cycle Team</div>
+            </div>
+            <i data-lucide="more-horizontal" class="ml-auto" style="width:15px"></i>
+          </div>
+        </div>
+      </aside>
+      <div class="main-wrap">
+        <header class="topbar">
+          <div class="flex items-center gap-3">
+            <button id="mobileToggle" aria-label="Open navigation" class="mobile-menu btn-quiet !p-2"><i data-lucide="menu" style="width:18px"></i></button>
+            <div class="topbar-status flex items-center gap-2 text-[11px] font-bold text-[#5c6e81]">
+              <i data-lucide="database-zap" style="width:15px;color:#16835c"></i><span>Connected to demo claims data</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="demoBadge" class="status neutral"><i data-lucide="flask-conical" style="width:12px"></i><span>Demo mode</span></span>
+            <button class="p-2 rounded-lg hover:bg-[#edf4fa]" aria-label="Notifications" onclick="showToast('No new notifications')"><i data-lucide="bell" style="width:18px"></i></button>
+            <div class="hide-mobile w-px h-6 bg-[#dce5ee]"></div>
+            <div class="hide-mobile text-right">
+              <div class="text-[11px] font-extrabold">Provider Specialist</div>
+              <div class="text-[9px] text-[#718196]">Provider Operations</div>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-[#d9f3ff] text-[#0b547c] grid place-items-center text-[11px] font-extrabold">PS</div>
+          </div>
+        </header>
+        <main class="page">
+          <!-- DASHBOARD -->
+          <section class="view active" id="dashboard">
+            <div class="hero panel">
+              <div class="hero-inner">
+                <div>
+                  <div class="text-[#9fe2ff] text-[10px] font-extrabold tracking-[.15em] uppercase">Revenue cycle intelligence</div>
+                  <h1 class="font-['Source_Serif_4'] text-[32px] leading-tight font-bold mt-2">Prevent denials before they happen</h1>
+                  <p class="text-[#cde8f7] text-[13px] mt-2">AI-assisted claim risk scoring across your portfolio, with simulated demonstration data.</p>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                  <button class="btn-primary" onclick="openView('analyze')"><i data-lucide="plus-circle" style="width:15px"></i>Analyze new claim</button>
+                  <button class="btn-secondary" onclick="openView('queue')">View risk queue</button>
+                </div>
+                <div class="hero-health" aria-label="Portfolio claim health summary">
+                  <div class="flex justify-between items-start">
+                    <div>
+                      <div class="text-[10px] uppercase tracking-widest font-extrabold text-[#9fe2ff]">Portfolio Claim Health</div>
+                      <div class="health-score mt-2">84 <span class="text-[15px] font-sans">/ 100</span></div>
+                    </div>
+                    <i data-lucide="shield-check" class="sparkle-pulse" style="width:28px;color:#80dcff"></i>
+                  </div>
+                  <div class="text-[11px] font-bold text-[#bce5d6] mt-2">Healthy</div>
+                  <div class="mt-4 space-y-2 text-[10px] font-bold">
+                    <div>
+                      <div class="flex justify-between"><span>Low Risk</span><span>62%</span></div>
+                      <div class="health-bar mt-1"><div class="health-fill" style="width:62%;background:#54d6a3"></div></div>
+                    </div>
+                    <div>
+                      <div class="flex justify-between"><span>Medium Risk</span><span>24%</span></div>
+                      <div class="health-bar mt-1"><div class="health-fill" style="width:24%;background:#f0b85b"></div></div>
+                    </div>
+                    <div>
+                      <div class="flex justify-between"><span>High Risk</span><span>14%</span></div>
+                      <div class="health-bar mt-1"><div class="health-fill" style="width:14%;background:#ff7180"></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="grid-kpi">
+              <article class="panel kpi">
+                <div class="text-[11px] text-[#65758a] font-bold">Total claims processed</div>
+                <div class="metric">12,450</div>
+                <div class="trend-up">↑ 8.4% this month</div>
+              </article>
+              <article class="panel kpi">
+                <div class="text-[11px] text-[#65758a] font-bold">High-risk claims</div>
+                <div class="metric">842</div>
+                <div class="trend-warn">Requires attention</div>
+              </article>
+              <article class="panel kpi">
+                <div class="text-[11px] text-[#65758a] font-bold">Prevented denials</div>
+                <div class="metric">1,284</div>
+                <div class="trend-up">↑ 14.2% this month</div>
+              </article>
+              <article class="panel kpi">
+                <div class="text-[11px] text-[#65758a] font-bold">Revenue protected</div>
+                <div class="metric">₹28.4L</div>
+                <div class="text-[10px] text-[#708095] font-semibold">Simulated protected value</div>
+              </article>
+            </div>
+            <div class="dashboard-grid">
+              <section class="panel chart-box">
+                <div class="flex justify-between items-start mb-4">
+                  <div>
+                    <h2 class="section-heading">Denial risk trend</h2>
+                    <p class="section-note mt-1">Simulated 7-day risk distribution</p>
+                  </div>
+                  <div class="flex gap-1" id="periodButtons">
+                    <button class="period-btn status neutral" data-period="7">7D</button>
+                    <button class="period-btn status neutral" data-period="30">30D</button>
+                    <button class="period-btn status neutral" data-period="90">90D</button>
+                  </div>
+                </div>
+                <canvas id="riskTrend" aria-label="Simulated denial risk trend chart"></canvas>
+                <p class="text-[10px] text-[#16835c] font-bold mt-2">↓ High-risk share trending down over the demo window</p>
+              </section>
+              <aside class="panel ai-insight">
+                <div class="flex justify-between items-center">
+                  <span class="eyebrow">AI Insight</span><i data-lucide="sparkles" style="width:17px;color:#1479d0"></i>
+                </div>
+                <h2 class="text-[20px] leading-snug font-extrabold text-[#092a4f] mt-3">Authorization gaps drive 35% of preventable denials</h2>
+                <p class="subtle mt-2">Prior authorization remains the top simulated risk factor across the demo portfolio. Review affected claims before submission.</p>
+                <div class="grid grid-cols-2 gap-2 my-5 text-[10px] font-bold text-[#40546b]">
+                  <button type="button" class="bg-white border border-[#dce5ee] rounded-lg p-2 text-left hover:border-[#1479d0]" onclick="openRiskQueue('authorization')">Authorization</button>
+                  <button type="button" class="bg-white border border-[#dce5ee] rounded-lg p-2 text-left hover:border-[#1479d0]" onclick="openRiskQueue('coding')">Coding match</button>
+                  <button type="button" class="bg-white border border-[#dce5ee] rounded-lg p-2 text-left hover:border-[#1479d0]" onclick="openRiskQueue('documentation')">Documentation</button>
+                  <button type="button" class="bg-white border border-[#dce5ee] rounded-lg p-2 text-left hover:border-[#1479d0]" onclick="openRiskQueue('eligibility')">Eligibility</button>
+                </div>
+                <button class="btn-quiet" onclick="openView('queue')">Review risk queue</button>
+              </aside>
+            </div>
+            <section class="panel mt-[18px] overflow-hidden">
+              <div class="p-5 flex justify-between items-center gap-3 flex-wrap">
+                <div>
+                  <h2 class="section-heading">Recent claims</h2>
+                  <p class="section-note mt-1">Fictional demonstration records</p>
+                </div>
+                <div class="flex gap-2">
+                  <input id="dashboardSearch" aria-label="Search claims" class="h-9 border border-[#dce5ee] rounded-lg px-3 text-xs" placeholder="Search claim, payer, patient">
+                  <button class="btn-quiet" onclick="openView('history')">All claims</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Claim ID</th><th>Patient / Claimant</th><th>Payer</th><th>Procedure</th><th>Amount</th><th>Denial Risk</th><th>Top Risk Factor</th><th>Status</th><th>Last Updated</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="recentClaimsBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+      <!-- ANALYZE -->
+      <section class="view" id="analyze">
+        <div class="flex justify-between items-start gap-4 flex-wrap">
+          <div>
+            <div class="eyebrow">Claim analysis</div>
+            <h1 class="page-title">Analyze a claim</h1>
+            <p class="subtle">Enter claim details to receive an AI-assisted denial risk assessment. Demo data is pre-filled.</p>
+          </div>
+          <span class="status neutral"><i data-lucide="shield-alert" style="width:13px"></i>Patient data is used only for claim analysis</span>
+        </div>
+        <div class="stepper">
+          <div class="step active"><span class="step-dot">1</span>Claim details</div>
+          <div class="step"><span class="step-dot">2</span>Validation</div>
+          <div class="step"><span class="step-dot">3</span>Risk assessment</div>
+          <div class="step"><span class="step-dot">4</span>Action plan</div>
+        </div>
+        <div id="claimWorkspace">
+          <form id="claimForm" class="panel">
+            <div class="form-section">
+              <h2 class="form-title">Patient information</h2>
+              <div class="form-grid">
+                <div class="field"><label for="patientId">Patient ID</label><input id="patientId" value="DEMO-1048"></div>
+                <div class="field"><label for="patientName">Patient name</label><input id="patientName" value="Aarav Mehta"></div>
+                <div class="field"><label for="patientAge">Age</label><input id="patientAge" type="number" value="46"></div>
+                <div class="field"><label for="dob">Date of birth</label><input id="dob" type="date" value="1980-04-12"></div>
+                <div class="field"><label for="gender">Gender</label><select id="gender"><option>Prefer not to say</option><option>Female</option><option>Male</option></select></div>
+              </div>
+            </div>
+            <div class="form-section">
+              <h2 class="form-title">Insurance &amp; coverage</h2>
+              <div class="form-grid">
+                <div class="field"><label for="insurance">Payer</label><select id="insurance"><option>Demo Health Plan</option><option>SampleCare Insurance</option><option>Fictional Medicare Advantage</option></select></div>
+                <div class="field"><label for="memberId">Member ID</label><input id="memberId" value="••••••7821"></div>
+                <div class="field"><label for="policy">Policy number</label><input id="policy" value="DEMO-POL-8830"></div>
+                <div class="field"><label for="plan">Plan type</label><select id="plan"><option>PPO</option><option>HMO</option><option>Government demo plan</option></select></div>
+                <div class="field"><label for="eligibility">Eligibility status</label><select id="eligibility"><option>Pending</option><option>Verified</option><option>Failed</option><option>Unknown</option></select></div>
+              </div>
+            </div>
+            <div class="form-section">
+              <h2 class="form-title">Clinical details</h2>
+              <div class="form-grid">
+                <div class="field"><label for="diagnosis">Diagnosis</label><input id="diagnosis" value="M54.50 — Low back pain"></div>
+                <div class="field"><label for="procedure">Procedure</label><input id="procedure" value="Advanced imaging"></div>
+                <div class="field"><label for="procedureCode">Procedure code</label><input id="procedureCode" value="72148"></div>
+                <div class="field"><label for="place">Place of service</label><select id="place"><option>Outpatient hospital</option><option>Office</option><option>Ambulatory center</option></select></div>
+                <div class="field"><label for="serviceDate">Date of service</label><input id="serviceDate" type="date" value="2026-08-13"></div>
+              </div>
+            </div>
+            <div class="form-section">
+              <h2 class="form-title">Claim details</h2>
+              <div class="form-grid">
+                <div class="field"><label for="amount">Billed amount (₹)</label><input id="amount" type="number" value="18400"></div>
+                <div class="field"><label for="providerId">Provider ID</label><input id="providerId" value="PRV-DEMO-1402"></div>
+                <div class="field"><label for="facility">Facility</label><input id="facility" value="Demo City Medical Center"></div>
+                <div class="field"><label for="previousDenials">Previous denials</label><input id="previousDenials" type="number" value="2"></div>
+                <div class="field"><label for="claimType">Claim type</label><select id="claimType"><option>Professional</option><option>Institutional</option></select></div>
+              </div>
+            </div>
+            <div class="form-section">
+              <h2 class="form-title">Documentation status</h2>
+              <div class="form-grid">
+                <div class="field"><label for="authorization">Authorization</label><select id="authorization"><option>Missing</option><option>Verified</option><option>Not Required</option><option>Unknown</option></select></div>
+                <div class="field"><label for="documentation">Documentation</label><select id="documentation"><option>Incomplete</option><option>Complete</option><option>Missing</option><option>Unknown</option></select></div>
+                <div class="field"><label for="eligibilityStatus">Eligibility verification</label><select id="eligibilityStatus"><option>Pending</option><option>Verified</option><option>Failed</option><option>Unknown</option></select></div>
+              </div>
+            </div>
+            <div class="p-5 bg-[#f8fbfd] border-t border-[#dce5ee] flex justify-between items-center gap-3 flex-wrap">
+              <p class="text-[10px] text-[#708095] max-w-[560px]">This demo uses simulated or publicly available reference data. Results do not replace professional claims review.</p>
+              <button class="btn-primary !bg-[#1479d0] !text-white" type="submit"><i data-lucide="scan-search" style="width:15px"></i>Analyze claim</button>
+            </div>
+          </form>
+          <section class="panel mt-[18px] p-5">
+            <div class="flex justify-between">
+              <div>
+                <h2 class="section-heading">Validation checks</h2>
+                <p class="section-note mt-1">Automated pre-submission validation</p>
+              </div>
+              <span class="status neutral">5 checks</span>
+            </div>
+            <div class="grid md:grid-cols-2 gap-x-8 mt-3">
+              <div class="check-row ok">
+                <div class="check-icon"><i data-lucide="check" style="width:14px"></i></div>
+                <div><strong class="text-xs">Patient information complete</strong><p class="text-[11px] text-[#66758a] mt-1">Required identity and demographic fields are present.</p></div>
+              </div>
+              <div class="check-row warn">
+                <div class="check-icon"><i data-lucide="triangle-alert" style="width:14px"></i></div>
+                <div><strong class="text-xs">Prior authorization required</strong><p class="text-[11px] text-[#66758a] mt-1">Verify authorization before the claim is submitted.</p></div>
+              </div>
+              <div class="check-row ok">
+                <div class="check-icon"><i data-lucide="check" style="width:14px"></i></div>
+                <div><strong class="text-xs">Insurance eligibility review queued</strong><p class="text-[11px] text-[#66758a] mt-1">Status can be confirmed during review.</p></div>
+              </div>
+              <div class="check-row fail">
+                <div class="check-icon"><i data-lucide="x" style="width:14px"></i></div>
+                <div><strong class="text-xs">Supporting documentation incomplete</strong><p class="text-[11px] text-[#66758a] mt-1">Attach clinical documentation before submission.</p></div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <section id="riskResult" class="hidden">
+          <div class="flex justify-between items-end flex-wrap gap-3">
+            <div>
+              <div class="eyebrow">Assessment complete</div>
+              <h1 class="page-title">Risk assessment results</h1>
+              <p class="subtle">Review the predicted denial risk and recommended actions below.</p>
+            </div>
+            <button class="btn-quiet" onclick="resetAnalysis()">Start over</button>
+          </div>
+          <div class="result-layout mt-5">
+            <article class="panel p-6 text-center">
+              <div id="riskRing" class="risk-ring mx-auto">
+                <div>
+                  <div id="riskNumber" class="text-[34px] font-extrabold text-[#c53d4b]">0%</div>
+                  <div class="text-[9px] font-bold text-[#69798b] uppercase">denial risk</div>
+                </div>
+              </div>
+              <span id="riskBadge" class="status high mt-5">High denial risk</span>
+              <p id="resultNarrative" class="text-[12px] leading-6 text-[#65758a] mt-4">Multiple preventable risk factors should be addressed before submission.</p>
+              <div class="mt-5 pt-4 border-t border-[#edf1f5]">
+                <div class="text-[10px] text-[#708095]">Prediction confidence <strong id="confidenceText" class="text-[#092a4f]">91%</strong></div>
+                <p class="text-[10px] leading-4 text-[#708095] mt-3">AI decision support does not replace professional claims review.</p>
+              </div>
+            </article>
+            <article class="panel p-6">
+              <div class="flex justify-between items-center">
+                <h2 class="section-heading">Claim Readiness</h2>
+                <strong id="readinessScore" class="text-[24px] text-[#1479d0]">42 / 100</strong>
+              </div>
+              <p class="text-[11px] text-[#718196] mt-2">Preparedness based on available validation signals.</p>
+              <div id="readinessBars" class="mt-4 space-y-3"></div>
+            </article>
+            <article class="panel p-6">
+              <h2 class="section-heading">Why this claim is at risk</h2>
+              <p class="subtle mt-2">Key risk factors identified during analysis.</p>
+              <div id="factorList"></div>
+            </article>
+          </div>
+          <div class="grid lg:grid-cols-2 gap-[18px] mt-[18px]">
+            <section class="panel p-6">
+              <h2 class="section-heading">Recommended action plan</h2>
+              <p class="subtle mt-1">Resolve each item to reduce predicted denial risk.</p>
+              <div id="actionPlan" class="mt-3"></div>
+            </section>
+            <section class="panel p-6">
+              <div class="flex justify-between items-center">
+                <div>
+                  <h2 class="section-heading">Risk simulator</h2>
+                  <p class="subtle mt-1">Toggle fixes to see projected risk reduction.</p>
+                </div>
+                <i data-lucide="sliders-horizontal" style="color:#1479d0;width:19px"></i>
+              </div>
+              <div class="mt-4 p-3 rounded-xl bg-[#f6f9fc]">
+                <div class="flex justify-between text-[11px]">
+                  <span class="font-bold text-[#65758a]">Current denial risk</span>
+                  <strong id="currentRiskText" class="text-[#c53d4b]">78%</strong>
+                </div>
+                <div class="risk-track">
+                  <div id="currentRiskBar" class="risk-fill bg-[#c53d4b]" style="width:78%"></div>
+                </div>
+                <div class="flex justify-between text-[11px] mt-3">
+                  <span class="font-bold text-[#65758a]">Projected risk</span>
+                  <strong id="projectedRisk" class="text-[#16835c]">78%</strong>
+                </div>
+                <div class="risk-track">
+                  <div id="projectedRiskBar" class="risk-fill bg-[#16835c]" style="width:78%"></div>
+                </div>
+                <div id="riskReductionText" class="text-[10px] text-[#16835c] font-bold mt-2">−0 percentage points · Simulated projected reduction</div>
+              </div>
+              <div class="mt-3" id="simulatorOptions"></div>
+              <div id="readyState" class="hidden mt-4 rounded-xl bg-[#e9f7f0] p-4">
+                <strong class="text-[13px] text-[#16835c]">Claim ready for submission</strong>
+                <p class="text-[11px] text-[#39755e] mt-1">Eligibility, authorization, documentation, and coding checks are addressed.</p>
+                <button class="btn-primary !bg-[#16835c] !text-white mt-3" onclick="markReady()">Mark submission ready</button>
+              </div>
+            </section>
+          </div>
+        </section>
+      </section>
+
+      <!-- RISK QUEUE -->
+      <section class="view" id="queue">
+        <div>
+          <div class="eyebrow">Workqueue</div>
+          <h1 class="page-title">Risk queue</h1>
+          <p class="subtle">Claims sorted by predicted denial risk. Fictional demonstration data.</p>
+        </div>
+        <section class="panel mt-5 overflow-hidden">
+          <div class="p-5 flex gap-2 flex-wrap items-center justify-between">
+            <div id="queueTabs" class="flex gap-1 flex-wrap">
+              <button class="status neutral queue-tab active" data-filter="All">All</button>
+              <button class="status high queue-tab" data-filter="High Risk">High Risk</button>
+              <button class="status medium queue-tab" data-filter="Needs Review">Needs Review</button>
+              <button class="status low queue-tab" data-filter="Ready">Ready</button>
+              <button class="status neutral queue-tab" data-filter="Submitted">Submitted</button>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn-quiet" onclick="showToast('Assignment workflow is ready for selected demo claims')">Bulk assign</button>
+              <button class="btn-quiet" onclick="exportClaims()">Export</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Priority</th><th>Claim ID</th><th>Patient</th><th>Payer</th><th>Risk</th><th>Owner</th><th>Last Updated</th><th>Action</th></tr>
+              </thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- CLAIM HISTORY -->
+      <section class="view" id="history">
+        <div>
+          <div class="eyebrow">Archive</div>
+          <h1 class="page-title">Claim history</h1>
+          <p class="subtle">Search and filter fictional demonstration claims.</p>
+        </div>
+        <section class="panel mt-5 overflow-hidden">
+          <div class="p-5 grid md:grid-cols-5 gap-2">
+            <input id="historySearch" aria-label="Search claim history" class="h-10 border border-[#dce5ee] rounded-lg px-3 text-xs" placeholder="Search claims">
+            <select id="riskFilter" aria-label="Filter by risk" class="h-10 border border-[#dce5ee] rounded-lg px-3 text-xs"><option value="">All risk levels</option><option>High</option><option>Medium</option><option>Low</option></select>
+            <select class="h-10 border border-[#dce5ee] rounded-lg px-3 text-xs" aria-label="Filter payer"><option>All payers</option><option>Demo Health Plan</option></select>
+            <select class="h-10 border border-[#dce5ee] rounded-lg px-3 text-xs" aria-label="Filter procedure"><option>All procedures</option><option>Imaging</option></select>
+            <button class="btn-primary !bg-[#1479d0] !text-white" onclick="renderHistory()">Filter claims</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Claim ID</th><th>Patient / Claimant</th><th>Payer</th><th>Procedure</th><th>Amount</th><th>Denial Risk</th><th>Risk Factor</th><th>Status</th><th>Last Updated</th><th>Action</th></tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+          <div class="p-4 border-t border-[#dce5ee] text-[11px] text-[#718196]">Showing fictional demonstration claims • Page 1 of 1</div>
+        </section>
+      </section>
+
+      <!-- ANALYTICS -->
+      <section class="view" id="analytics">
+        <div>
+          <div class="eyebrow">Analytics</div>
+          <h1 class="page-title">Risk analytics</h1>
+          <p class="subtle">Simulated denial risk metrics across demo payers and reasons.</p>
+        </div>
+        <div class="grid-kpi">
+          <article class="panel kpi"><div class="text-[11px] text-[#65758a] font-bold">Denial rate</div><div class="metric">7.8%</div><div class="trend-up">↓ 1.1 pts simulated</div></article>
+          <article class="panel kpi"><div class="text-[11px] text-[#65758a] font-bold">Prevented denials</div><div class="metric">1,284</div><div class="trend-up">Demo estimate</div></article>
+          <article class="panel kpi"><div class="text-[11px] text-[#65758a] font-bold">Average risk score</div><div class="metric">34%</div><div class="trend-up">↓ 6.2 pts simulated</div></article>
+          <article class="panel kpi"><div class="text-[11px] text-[#65758a] font-bold">Claims needing intervention</div><div class="metric">842</div><div class="trend-warn">Review required</div></article>
+        </div>
+        <div class="grid lg:grid-cols-2 gap-[18px]">
+          <section class="panel chart-box"><h2 class="section-heading">Payer comparison</h2><p class="section-note mt-1">Simulated risk by demo payer</p><canvas id="payerChart"></canvas></section>
+          <section class="panel chart-box"><h2 class="section-heading">Denial reason distribution</h2><p class="section-note mt-1">Derived / simulated labels</p><canvas id="reasonChart"></canvas></section>
+        </div>
+      </section>
+
+      <!-- FINANCIAL -->
+      <section class="view" id="financial">
+        <div>
+          <div class="eyebrow">Financial impact</div>
+          <h1 class="page-title">Revenue protected</h1>
+          <p class="subtle">Simulated financial impact of denial prevention.</p>
+        </div>
+        <section class="hero panel mt-5">
+          <div class="hero-inner">
+            <div>
+              <div class="text-[10px] text-[#9fe2ff] font-bold tracking-widest uppercase">Simulated demonstration metric</div>
+              <div class="font-['Source_Serif_4'] text-[37px] font-bold mt-1">₹28.4L</div>
+              <p class="text-[12px] text-[#cde8f7]">Estimated revenue protected through preventable-risk intervention.</p>
+            </div>
+            <i data-lucide="shield-plus" style="width:56px;color:#80dcff"></i>
+          </div>
+        </section>
+        <div class="grid md:grid-cols-2 gap-[18px] mt-[18px]">
+          <section class="panel p-6">
+            <h2 class="section-heading">Without ClaimGuard AI</h2>
+            <div class="mt-5 space-y-4 text-sm">
+              <div class="flex justify-between"><span class="text-[#65758a]">Potential revenue at risk</span><strong>₹37.1L</strong></div>
+              <div class="flex justify-between"><span class="text-[#65758a]">Projected preventable denials</span><strong class="text-[#c53d4b]">1,620</strong></div>
+            </div>
+          </section>
+          <section class="panel p-6 border-[#9edbc6]">
+            <h2 class="section-heading">With ClaimGuard AI</h2>
+            <div class="mt-5 space-y-4 text-sm">
+              <div class="flex justify-between"><span class="text-[#65758a]">Revenue protected</span><strong class="text-[#16835c]">₹28.4L</strong></div>
+              <div class="flex justify-between"><span class="text-[#65758a]">Prevented denials</span><strong class="text-[#16835c]">1,284</strong></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- DENIAL REASONS -->
+      <section class="view" id="reasons">
+        <div>
+          <div class="eyebrow">Root causes</div>
+          <h1 class="page-title">Denial reasons</h1>
+          <p class="subtle">Ranked simulated denial factors across the demo portfolio.</p>
+        </div>
+        <div id="reasonExplorer" class="grid lg:grid-cols-5 gap-[18px] mt-5">
+          <section class="panel lg:col-span-2 p-5"><h2 class="section-heading">Ranked factors</h2><div id="reasonsList" class="mt-3"></div></section>
+          <section class="panel lg:col-span-3 p-6">
+            <span class="status high">High risk</span>
+            <h2 class="text-[25px] font-['Source_Serif_4'] font-bold text-[#092a4f] mt-3">Missing Authorization</h2>
+            <div class="grid grid-cols-2 gap-4 mt-6">
+              <div><div class="text-[10px] text-[#718196] uppercase font-bold">Claims affected</div><strong class="text-[23px]">1,245</strong></div>
+              <div><div class="text-[10px] text-[#718196] uppercase font-bold">Average claim value</div><strong class="text-[23px]">₹18,400</strong></div>
+            </div>
+            <div class="border-t border-[#edf1f5] mt-6 pt-5">
+              <h3 class="text-sm font-extrabold">Preventive steps</h3>
+              <ul class="text-[12px] text-[#65758a] leading-7 mt-2">
+                <li>Verify authorization requirements before scheduling.</li>
+                <li>Confirm payer-specific documentation requirements.</li>
+                <li>Escalate uncertain cases to qualified claims professionals.</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- POLICY RULES -->
+      <section class="view" id="rules">
+        <div>
+          <div class="eyebrow">Reference</div>
+          <h1 class="page-title">Policy rules</h1>
+          <p class="subtle">Demo reference library of claim validation rules.</p>
+        </div>
+        <section class="panel mt-5 overflow-hidden">
+          <div class="p-5 border-b border-[#dce5ee] flex justify-between items-center">
+            <div><h2 class="section-heading">Policy reference library</h2><p class="section-note mt-1">Designed for future backend-populated authoritative sources.</p></div>
+            <span class="status neutral">Demo reference data</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Rule name</th><th>Category</th><th>Source</th><th>Effective date</th><th>Status</th><th>Last updated</th></tr></thead>
+              <tbody>
+                <tr><td class="font-bold">Prior authorization review</td><td>Authorization</td><td>Demo / Simulated Rule</td><td>Not provided</td><td><span class="status neutral">Reference only</span></td><td>Demo data</td></tr>
+                <tr><td class="font-bold">Eligibility verification check</td><td>Eligibility</td><td>Demo / Simulated Rule</td><td>Not provided</td><td><span class="status neutral">Reference only</span></td><td>Demo data</td></tr>
+                <tr><td class="font-bold">Supporting documentation check</td><td>Documentation</td><td>Demo / Simulated Rule</td><td>Not provided</td><td><span class="status neutral">Reference only</span></td><td>Demo data</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- HELP -->
+      <section class="view" id="help">
+        <div>
+          <div class="eyebrow">Support</div>
+          <h1 class="page-title">Help &amp; AI information</h1>
+          <p class="subtle">How ClaimGuard AI works and its limitations.</p>
+        </div>
+        <div class="grid lg:grid-cols-3 gap-[18px] mt-5">
+          <section class="panel p-6 lg:col-span-2">
+            <h2 class="section-heading">AI Decision Support</h2>
+            <p class="subtle mt-3 max-w-2xl">ClaimGuard AI provides simulated, decision-support risk signals to help revenue cycle teams prioritize claims. It does not make final adjudication decisions and should not replace professional review.</p>
+            <div class="grid sm:grid-cols-2 gap-3 mt-5">
+              <div class="p-4 rounded-xl bg-[#f6f9fc] text-[12px]"><strong>Data sources</strong><p class="text-[#65758a] mt-2 leading-5">CMS reference data, CMS synthetic claims data, public provider data, and derived or simulated denial labels where applicable.</p></div>
+              <div class="p-4 rounded-xl bg-[#f6f9fc] text-[12px]"><strong>Professional review</strong><p class="text-[#65758a] mt-2 leading-5">Does not replace payer policy review, coding professionals, clinical judgment, or compliance review.</p></div>
+            </div>
+          </section>
+          <section class="panel p-6">
+            <i data-lucide="circle-help" style="width:24px;color:#1479d0"></i>
+            <h2 class="section-heading mt-3">Need support?</h2>
+            <p class="subtle mt-2">Explore the workflow from claim validation to action planning using fictional demo claims.</p>
+            <button class="btn-quiet mt-5" onclick="openView('analyze')">Start demo analysis</button>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="drawerBackdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
+<aside id="claimDrawer" class="drawer" aria-label="Claim detail" aria-hidden="true">
+  <div class="flex justify-between items-start">
+    <div>
+      <span class="status high">High risk</span>
+      <h2 id="drawerClaimId" class="font-['Source_Serif_4'] text-[26px] text-[#092a4f] font-bold mt-2">CLM-2026-1048</h2>
+      <p class="text-[11px] text-[#718196]">Fictional demonstration record</p>
+    </div>
+    <button class="btn-quiet !p-2" aria-label="Close claim details" onclick="closeDrawer()"><i data-lucide="x" style="width:17px"></i></button>
+  </div>
+  <div class="mt-6 grid grid-cols-2 gap-3 text-[11px]">
+    <div class="p-3 bg-[#f6f9fc] rounded-xl"><span class="text-[#718196]">Patient</span><strong id="drawerPatient" class="block mt-1">Aarav Mehta</strong></div>
+    <div class="p-3 bg-[#f6f9fc] rounded-xl"><span class="text-[#718196]">Member ID</span><strong class="block mt-1">••••••7821</strong></div>
+    <div class="p-3 bg-[#f6f9fc] rounded-xl"><span class="text-[#718196]">Payer</span><strong class="block mt-1">Demo Health Plan</strong></div>
+    <div class="p-3 bg-[#f6f9fc] rounded-xl"><span class="text-[#718196]">Amount</span><strong id="drawerAmount" class="block mt-1">₹18,400</strong></div>
+  </div>
+  <div class="mt-6">
+    <h3 class="section-heading">Risk assessment</h3>
+    <div class="mt-3 h-2 rounded-full bg-[#edf1f5] overflow-hidden"><div id="drawerRiskBar" class="h-full bg-[#c53d4b]" style="width:78%"></div></div>
+    <div class="flex justify-between mt-2 text-[11px]"><span class="text-[#65758a]">Predicted denial risk</span><strong id="drawerRisk">78%</strong></div>
+  </div>
+  <div class="mt-6">
+    <h3 class="section-heading">Timeline</h3>
+    <div class="mt-3 border-l-2 border-[#dce5ee] ml-2 pl-5 space-y-4 text-[12px]">
+      <div><strong>Claim created</strong><p class="text-[#718196] mt-1">Fictional demo workflow initiated</p></div>
+      <div><strong>AI analysis</strong><p class="text-[#718196] mt-1">Risk signal calculated</p></div>
+      <div><strong>Risk detected</strong><p class="text-[#718196] mt-1">Authorization and documentation review required</p></div>
+      <div><strong>Ready for submission</strong><p class="text-[#718196] mt-1">Available once critical actions are resolved</p></div>
+    </div>
+  </div>
+  <button class="btn-primary !bg-[#1479d0] !text-white w-full mt-7" onclick="closeDrawer();openView('analyze')">Analyze this claim</button>
+</aside>
+
+<div id="analysisOverlay" class="analysis-overlay" role="dialog" aria-modal="true" aria-label="Analyzing claim">
+  <div class="analysis-card panel">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-[#eaf4ff] grid place-items-center"><i data-lucide="brain-circuit" style="color:#1479d0"></i></div>
+      <div><h2 class="text-[17px] font-extrabold text-[#092a4f]">Analyzing claim</h2><p class="text-[11px] text-[#718196]">Running simulated validation and risk scoring</p></div>
+    </div>
+    <div id="analysisStages" class="mt-5"></div>
+    <div class="mt-5 h-1.5 rounded-full bg-[#e8eef4] overflow-hidden"><div id="analysisBar" class="h-full bg-[#1479d0] transition-all duration-500" style="width:0"></div></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+  const claims = [
+    {id:"CLM-2026-1048", patient:"Aarav Mehta", payer:"Demo Health Plan", procedure:"MRI lumbar spine", amount:18400, risk:78, factor:"Missing authorization", status:"High Risk", updated:"2 min ago", priority:"Critical"},
+    {id:"CLM-2026-1041", patient:"Diya Kapoor", payer:"SampleCare Insurance", procedure:"Physical therapy", amount:8200, risk:54, factor:"Documentation incomplete", status:"Needs Review", updated:"21 min ago", priority:"High"},
+    {id:"CLM-2026-1039", patient:"Rohan Iyer", payer:"Demo Health Plan", procedure:"Office consultation", amount:2450, risk:18, factor:"No material issues", status:"Ready", updated:"1 hr ago", priority:"Low"},
+    {id:"CLM-2026-1035", patient:"Mira Sharma", payer:"Fictional Medicare Advantage", procedure:"Diagnostic imaging", amount:12600, risk:69, factor:"Eligibility pending", status:"Needs Review", updated:"3 hrs ago", priority:"High"},
+    {id:"CLM-2026-1028", patient:"Kabir Singh", payer:"SampleCare Insurance", procedure:"Outpatient procedure", amount:21900, risk:12, factor:"Validated", status:"Submitted", updated:"Yesterday", priority:"Low"}
+  ];
+  const demoFactors = [
+    {name:"Prior Authorization", severity:"Critical", detail:"Prior authorization appears to be missing for this procedure.", impact:"High", action:"Verify authorization before submission"},
+    {name:"Documentation", severity:"High", detail:"Required supporting documentation has not been attached.", impact:"High", action:"Attach supporting clinical documentation"},
+    {name:"Eligibility", severity:"Medium", detail:"Insurance eligibility requires verification.", impact:"Medium", action:"Run eligibility verification"},
+    {name:"Coding consistency", severity:"Medium", detail:"Diagnosis and procedure compatibility should be reviewed.", impact:"Medium", action:"Review diagnosis and procedure coding"}
+  ];
+  let trendChart, payerChart, reasonChart, currentQueue="All";
+  let currentRisk = 78;
+  let currentClaim = claims[0];
+  let resolvedFixes = new Set();
+  let highlightedClaimId = null;
+  let activeRiskFactor = null;
+  const simulatorFixes = [
+    {id:"authorization", name:"Prior authorization verified", impact:25, readiness:25},
+    {id:"documentation", name:"Documentation completed", impact:18, readiness:18},
+    {id:"eligibility", name:"Eligibility verified", impact:13, readiness:13},
+    {id:"coding", name:"Coding reviewed", impact:10, readiness:10}
+  ];
+
+  function riskClass(r){ return r >= 70 ? "high" : r >= 30 ? "medium" : "low"; }
+  function riskLabel(r){ return r >= 70 ? "High" : r >= 30 ? "Medium" : "Low"; }
+  function openView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === id));
+    document.getElementById('sidebar').classList.remove('open');
+    if(id === "analytics") setTimeout(initAnalyticsCharts, 80);
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  document.querySelectorAll(".nav-item[data-view]").forEach(b => b.addEventListener("click",()=>openView(b.dataset.view)));
+  document.getElementById('mobileToggle').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
+
+  function claimRow(c, compact=false) {
+    const badge=`<span class="status ${riskClass(c.risk)}">${c.risk}% ${riskLabel(c.risk)}</span>`;
+    if(compact) return `<tr><td><span class="status ${c.priority==="Critical"?"high":c.priority==="High"?"medium":"low"}">${c.priority}</span></td><td class="font-bold">${c.id}</td><td>${c.patient}</td><td>${c.payer}</td><td>${badge}</td><td>Unassigned</td><td>${c.updated}</td><td><button class="text-[#1479d0] font-extrabold" onclick="openDrawer('${c.id}')">Review</button></td></tr>`;
+    return `<tr><td class="font-bold text-[#092a4f]">${c.id}</td><td>${c.patient}</td><td>${c.payer}</td><td>${c.procedure}</td><td>₹${c.amount.toLocaleString("en-IN")}</td><td>${badge}</td><td>${c.factor}</td><td><span class="status ${c.status==="Ready"?"low":c.status==="High Risk"?"high":c.status==="Submitted"?"neutral":"medium"}">${c.status}</span></td><td>${c.updated}</td><td><button class="text-[#1479d0] font-extrabold" onclick="openDrawer('${c.id}')">View</button></td></tr>`;
+  }
+  function renderClaims() { document.getElementById("recentClaimsBody").innerHTML=claims.slice(0,4).map(c=>claimRow(c)).join("");if(highlightedClaimId){const row=[...document.querySelectorAll('#recentClaimsBody tr')].find(r=>r.innerHTML.includes(highlightedClaimId));row?.classList.add('claim-highlight');} }
+  function renderQueue() {
+    let list, fallbackNote = false, factorLabel = "";
+    if (activeRiskFactor) {
+      factorLabel = activeRiskFactor;
+      list = claims.filter(c => c.factor.toLowerCase().includes(activeRiskFactor));
+      if (list.length === 0) {
+        list = claims.filter(c => c.risk >= 50);
+        fallbackNote = true;
+      }
+    } else {
+      list = currentQueue === "All" ? claims : claims.filter(c => c.status === currentQueue);
+    }
+    const notePrefix = fallbackNote
+      ? `<tr><td colspan="8" class="text-center text-[#718196] py-3 text-[11px]">No exact "${activeRiskFactor}" factor matches — showing high-risk demo claims as fallback.</td></tr>`
+      : factorLabel
+        ? `<tr><td colspan="8" class="text-center text-[#1479d0] py-3 text-[11px] font-bold">Filtered by risk factor: ${activeRiskFactor} · ${list.length} claim${list.length!==1?"s":""} found</td></tr>`
+        : "";
+    document.getElementById("queueBody").innerHTML = (notePrefix + list.map(c => claimRow(c, true)).join("")) || `<tr><td colspan="8" class="text-center text-[#718196] py-9">No fictional demo claims match this queue.</td></tr>`;
+    const tabs = document.querySelectorAll(".queue-tab");
+    tabs.forEach(x => x.classList.remove("active"));
+    if (!factorLabel) {
+      const match = [...tabs].find(t => t.dataset.filter === currentQueue);
+      if (match) match.classList.add("active");
+    }
+  }
+  function renderHistory() { const q=(document.getElementById("historySearch").value||"").toLowerCase(); const r=document.getElementById("riskFilter").value; const list=claims.filter(c=>(!q||Object.values(c).join(" ").toLowerCase().includes(q))&&(!r||riskLabel(c.risk)===r)); document.getElementById("historyBody").innerHTML=list.map(c=>claimRow(c)).join("") || `<tr><td colspan="10" class="text-center text-[#718196] py-9">No search results. Try a different claim, payer, or risk filter.</td></tr>`; }
+  document.getElementById("dashboardSearch").addEventListener("input",e=>{ const q=e.target.value.toLowerCase();document.getElementById("recentClaimsBody").innerHTML=claims.filter(c=>Object.values(c).join(" ").toLowerCase().includes(q)).map(c=>claimRow(c)).join(""); });
+  document.querySelectorAll(".queue-tab").forEach(b=>b.addEventListener("click",()=>{activeRiskFactor=null;currentQueue=b.dataset.filter;renderQueue();}));
+  document.getElementById("historySearch").addEventListener("input",renderHistory);
+
+  function openDrawer(id){ const c=claims.find(x=>x.id===id);document.getElementById("drawerClaimId").textContent=c.id;document.getElementById("drawerPatient").textContent=c.patient;document.getElementById("drawerAmount").textContent="₹"+c.amount.toLocaleString("en-IN");document.getElementById("drawerRisk").textContent=c.risk+"%";document.getElementById("drawerRiskBar").style.width=c.risk+"%";document.getElementById("claimDrawer").classList.add("open");document.getElementById("drawerBackdrop").classList.add("open");document.getElementById("claimDrawer").setAttribute("aria-hidden","false"); }
+  function closeDrawer(){document.getElementById("claimDrawer").classList.remove("open");document.getElementById("drawerBackdrop").classList.remove("open");document.getElementById("claimDrawer").setAttribute("aria-hidden","true");}
+  function showToast(text){const t=document.getElementById("toast");t.textContent=text;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3200);}
+  function exportClaims(){ const csv=["Claim ID,Patient,Payer,Risk,Status",...claims.map(c=>`${c.id},${c.patient},${c.payer},${c.risk},${c.status}`)].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="claimguard-demo-claims.csv";a.click();URL.revokeObjectURL(a.href);showToast("Demo claims export downloaded"); }
+
+  function initTrendChart(){
+    const ctx=document.getElementById("riskTrend");
+    trendChart=new Chart(ctx,{type:"line",data:{labels:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],datasets:[
+      {label:"High risk",data:[29,27,28,25,23,21,20],borderColor:"#c53d4b",backgroundColor:"rgba(197,61,75,.08)",tension:.38,fill:true,pointRadius:2},
+      {label:"Medium risk",data:[43,44,41,42,39,38,36],borderColor:"#ba7515",tension:.38,pointRadius:2},
+      {label:"Low risk",data:[28,29,31,33,38,41,44],borderColor:"#16835c",tension:.38,pointRadius:2}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{boxWidth:9,usePointStyle:true,font:{size:10}}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw}% of demo claims`}}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,max:60,ticks:{callback:v=>v+"%",font:{size:10}},grid:{color:"#edf1f5"}}}}});
+    document.querySelectorAll(".period-btn").forEach(b=>b.addEventListener("click",()=>{ const period=b.dataset.period;const multip=period==="7"?1:period==="30"?1.3:1.7;trendChart.data.datasets[0].data=[29,27,28,25,23,21,20].map(x=>Math.round(x*multip));trendChart.update();showToast(`${period}-day simulated trend selected`);}));
+  }
+  function initAnalyticsCharts(){ if(payerChart) return; payerChart=new Chart(document.getElementById("payerChart"),{type:"bar",data:{labels:["Demo Health","SampleCare","Fictional MA"],datasets:[{label:"Avg. risk",data:[42,35,48],backgroundColor:["#1479d0","#50a9df","#0b547c"],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v+"%"}}}}});reasonChart=new Chart(document.getElementById("reasonChart"),{type:"doughnut",data:{labels:["Authorization","Coding","Eligibility","Documentation","Necessity"],datasets:[{data:[35,27,18,12,8],backgroundColor:["#c53d4b","#ba7515","#1479d0","#16835c","#8fa5b6"],borderWidth:3,borderColor:"#fff"}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"right",labels:{boxWidth:10,font:{size:10}}}}}}); }
+  function renderReasons(){const items=[["Missing Authorization","35%","high"],["Coding Errors","27%","medium"],["Eligibility Issues","18%","medium"],["Missing Documentation","12%","medium"],["Medical Necessity","8%","low"]];document.getElementById("reasonsList").innerHTML=items.map((x,i)=>`<button onclick="showToast('${x[0]} selected in the demo explorer')" class="w-full text-left py-3 border-b border-[#edf1f5] flex items-center gap-3"><span class="text-[#93a3b4] font-extrabold text-xs">0${i+1}</span><span class="flex-1 text-xs font-bold">${x[0]}</span><span class="status ${x[2]}">${x[1]}</span></button>`).join("");}
+
+  function stagedAnalysis(){const names=["Validating patient information","Checking eligibility","Reviewing authorization requirements","Evaluating diagnosis and procedure consistency","Assessing documentation completeness","Calculating denial risk"];document.getElementById("analysisStages").innerHTML=names.map((n,i)=>`<div class="analysis-stage" data-stage="${i}"><i data-lucide="circle" style="width:13px;vertical-align:-2px;margin-right:8px"></i>${n}</div>`).join("");lucide.createIcons();document.getElementById("analysisOverlay").classList.add("open");let i=0;const timer=setInterval(()=>{const stages=document.querySelectorAll(".analysis-stage");if(i>0)stages[i-1].classList.replace("live","done");if(i<stages.length){stages[i].classList.add("live");document.getElementById("analysisBar").style.width=((i+1)/stages.length*100)+"%";i++;}else{clearInterval(timer);setTimeout(runPrediction,550);}},420);}
+  document.getElementById("claimForm").addEventListener("submit",e=>{e.preventDefault();stagedAnalysis();});
+  async function runPrediction(){
+    const payload={patientName:patientName.value,patientAge:Number(patientAge.value),insurance:insurance.value,diagnosis:diagnosis.value,procedure:procedure.value,procedureCode:procedureCode.value,amount:Number(amount.value),previousDenials:Number(previousDenials.value),authorization:authorization.value,documentation:documentation.value,eligibility:eligibility.value};
+    let result, demo=false;
+    try { const response=await fetch("/api/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(!response.ok)throw new Error();result=await response.json(); }
+    catch(err){demo=true;result={denial_probability:.78,risk_level:"High",risk_factors:demoFactors.map(x=>x.name),recommendations:demoFactors.map(x=>x.action)};}
+    document.getElementById("analysisOverlay").classList.remove("open");
+    document.getElementById("demoBadge").style.display=demo?"inline-flex":"none";
+    if(demo) showToast("Demo analysis mode: simulated risk result shown");
+    displayResult(result,demo);
+  }
+
+  // --- FIX 2: Animate the main risk number from 0 to probability over ~900ms ---
+  function animateRiskScore(probability){
+    const ring=document.getElementById("riskRing");
+    const numEl=document.getElementById("riskNumber");
+    const color=probability>=70?"#c53d4b":probability>=30?"#ba7515":"#16835c";
+    const duration=900;
+    const start=performance.now();
+    function tick(now){
+      const p=Math.min(1,(now-start)/duration);
+      const eased=1-Math.pow(1-p,3);
+      const val=Math.round(probability*eased);
+      numEl.textContent=val+"%";
+      numEl.style.color=color;
+      ring.style.background=`conic-gradient(${color} 0 ${val}%, #e9eff4 ${val}% 100%)`;
+      if(p<1)requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // --- Readiness bars definition (base values per category) ---
+  const readinessBarsConfig = [
+    {id:"authorization", label:"Authorization", base:35, color:"#c53d4b"},
+    {id:"documentation", label:"Documentation", base:48, color:"#ba7515"},
+    {id:"eligibility",   label:"Eligibility",   base:62, color:"#1479d0"},
+    {id:"coding",        label:"Coding",         base:70, color:"#087e75"}
+  ];
+
+  function renderReadinessBars(){
+    const container=document.getElementById("readinessBars");
+    container.innerHTML=readinessBarsConfig.map(b=>`
+      <div data-bar="${b.id}">
+        <div class="flex justify-between text-[11px] mb-1"><span class="font-bold text-[#4d5e72]">${b.label}</span><span class="font-extrabold readiness-pct" style="color:${b.color}">${b.base}%</span></div>
+        <div class="readiness-bar-track"><div class="readiness-bar-fill" style="width:${b.base}%;background:${b.color}"></div></div>
+      </div>`).join("");
+  }
+
+  function updateReadinessBar(barId, resolved){
+    const cfg=readinessBarsConfig.find(b=>b.id===barId);
+    if(!cfg) return;
+    const target = resolved ? 100 : cfg.base;
+    const color = resolved ? "#16835c" : cfg.color;
+    const row=document.querySelector(`[data-bar="${barId}"]`);
+    if(!row) return;
+    const fill=row.querySelector(".readiness-bar-fill");
+    const pctEl=row.querySelector(".readiness-pct");
+    fill.style.width=target+"%";
+    fill.style.background=color;
+    // animate the percentage text
+    const current=Number(pctEl.textContent.replace("%",""))||cfg.base;
+    const start=performance.now();const dur=650;
+    function step(now){const p=Math.min(1,(now-start)/dur);const v=Math.round(current+(target-current)*(1-Math.pow(1-p,3)));pctEl.textContent=v+"%";pctEl.style.color=color;if(p<1)requestAnimationFrame(step);}
+    requestAnimationFrame(step);
+  }
+
+  function syncAllReadinessBars(){
+    readinessBarsConfig.forEach(b=>{
+      const isResolved=[...document.querySelectorAll(".sim-toggle:checked")].some(t=>t.dataset.impact===b.id);
+      updateReadinessBar(b.id, isResolved);
+    });
+  }
+
+  function displayResult(result,demo){
+    const probability=Math.round((Number(result.denial_probability)||.78)*100);
+    currentRisk=probability;
+    currentClaim=claims.find(c=>c.id===document.getElementById('patientId').value)||claims[0];
+    resolvedFixes=new Set();
+    const factors=(result.risk_factors&&result.risk_factors.length)?result.risk_factors.map((name,i)=>({...demoFactors[i%demoFactors.length],name})):demoFactors;
+    document.getElementById("claimWorkspace").classList.add("hidden");
+    document.getElementById("riskResult").classList.remove("hidden");
+    // FIX 2: animate instead of instant display
+    animateRiskScore(probability);
+    const rb=document.getElementById("riskBadge");
+    rb.className="status "+riskClass(probability)+" mt-5";
+    rb.textContent=(result.risk_level||riskLabel(probability))+" denial risk";
+    document.getElementById("resultNarrative").textContent=demo?"This simulated result identifies preventable claim conditions that should be reviewed before submission.":"This model risk signal should be reviewed by qualified claims professionals before submission.";
+    document.getElementById("factorList").innerHTML=factors.map((f,i)=>`<article class="factor ${i===0?"open":""}"><button onclick="this.parentElement.classList.toggle('open')"><span><span class="text-[10px] text-[#8b9aac] font-extrabold">0${i+1} — </span><strong class="text-xs">${f.name}</strong><span class="status ${f.severity==="Critical"?"high":f.severity==="High"?"high":"medium"} ml-2">${f.severity}</span></span><i data-lucide="chevron-down" style="width:16px"></i></button><div class="factor-body">${f.detail}<div class="mt-3 text-[#092a4f]"><strong>Impact:</strong> ${f.impact} &nbsp; <strong>Recommended action:</strong> ${f.action}</div></div></article>`).join("");
+    document.getElementById("actionPlan").innerHTML=factors.map((f,i)=>{const fid=f.name.toLowerCase().includes('authorization')?'authorization':f.name.toLowerCase().includes('documentation')?'documentation':f.name.toLowerCase().includes('eligibility')?'eligibility':'coding';return `<div class="flex items-center gap-3 py-3 border-b border-[#edf1f5]"><span class="w-6 h-6 rounded-full bg-[#eaf4ff] text-[#1479d0] grid place-items-center text-[10px] font-extrabold">${i+1}</span><div class="flex-1"><strong class="text-[12px]">${f.action}</strong><div class="text-[10px] text-[#718196] mt-1">${f.severity} priority</div></div><button data-resolve="${fid}" class="text-[#1479d0] text-[11px] font-extrabold active:scale-95 transition" onclick="resolveFix('${fid}')">Resolve →</button></div>`;}).join("");
+    // FIX 1: render readiness bars with base values
+    renderReadinessBars();
+    renderSimulator();
+    lucide.createIcons();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function animateValue(el,from,to,duration=650){if(!el)return;const start=performance.now();function tick(now){const p=Math.min(1,(now-start)/duration);const eased=1-Math.pow(1-p,3);el.textContent=Math.round(from+(to-from)*eased)+"%";if(p<1)requestAnimationFrame(tick);}requestAnimationFrame(tick);}
+  function renderSimulator(){document.getElementById("simulatorOptions").innerHTML=simulatorFixes.map(x=>`<label class="sim-option"><span>${x.name} <small class="text-[#16835c] ml-2">−${x.impact} pts simulated</small></span><input class="toggle sim-toggle" data-impact="${x.id}" type="checkbox" aria-label="${x.name}" onchange="updateSimulator('${x.id}')"><span class="sim-impact">−${x.impact} pts</span><span class="sim-check">✓</span></label>`).join("");document.getElementById("currentRiskText").textContent=currentRisk+"%";document.getElementById("currentRiskBar").style.width=currentRisk+"%";updateSimulator();}
+  function resolveFix(id){const toggle=document.querySelector(`.sim-toggle[data-impact="${id}"]`);if(toggle&&!toggle.checked){toggle.checked=true;updateSimulator(id);}resolvedFixes.add(id);const button=document.querySelector(`[data-resolve="${id}"]`);if(button){button.textContent="Resolved ✓";button.disabled=true;button.classList.add("text-[#16835c]");}const fix=simulatorFixes.find(x=>x.id===id);showToast(`${fix.name.replace(" verified","").replace(" completed","").replace(" reviewed","")} resolved — projected risk reduced by ${fix.impact} points.`);}
+  function updateSimulator(changedId){
+    const selected=[...document.querySelectorAll(".sim-toggle:checked")];
+    const reduction=selected.reduce((sum,x)=>sum+(simulatorFixes.find(f=>f.id===x.dataset.impact)?.impact||0),0);
+    const risk=Math.max(12,currentRisk-reduction);
+    const projected=document.getElementById("projectedRisk");
+    const previous=Number(projected.textContent.replace("%",""))||currentRisk;
+    animateValue(projected,previous,risk,700);
+    projected.className=risk<=29?"text-[#16835c]":"text-[#ba7515]";
+    document.getElementById("projectedRiskBar").style.width=risk+"%";
+    document.getElementById("projectedRiskBar").className="risk-fill "+(risk<=29?"bg-[#16835c]":"bg-[#ba7515]");
+    document.getElementById("riskReductionText").textContent=`−${currentRisk-risk} percentage points · Simulated projected reduction`;
+    const readiness=Math.min(100,42+selected.reduce((sum,x)=>sum+(simulatorFixes.find(f=>f.id===x.dataset.impact)?.readiness||0),0));
+    const score=document.getElementById("readinessScore");
+    if(score){
+      const old=Number(score.textContent.split(" ")[0])||0;
+      const start=performance.now();
+      function step(now){const p=Math.min(1,(now-start)/650);score.textContent=Math.round(old+(readiness-old)*(1-Math.pow(1-p,3)))+" / 100";if(p<1)requestAnimationFrame(step);}
+      requestAnimationFrame(step);
+      // green completion state when all four resolved
+      if(readiness>=100){score.classList.add("text-[#16835c]");score.classList.remove("text-[#1479d0]");}
+      else{score.classList.remove("text-[#16835c]");score.classList.add("text-[#1479d0]");}
+    }
+    // FIX 1: update readiness bars for the changed fix, sync the rest
+    if(changedId){const isOn=selected.some(s=>s.dataset.impact===changedId);updateReadinessBar(changedId,isOn);}
+    else{syncAllReadinessBars();}
+    document.getElementById("readyState").classList.toggle("hidden",selected.length<4);
+    if(selected.length===4)showToast("All critical fixes resolved — claim is ready for submission");
+  }
+  function markReady(){
+    const projected=Math.max(12,currentRisk-[...document.querySelectorAll('.sim-toggle:checked')].reduce((sum,x)=>sum+(simulatorFixes.find(f=>f.id===x.dataset.impact)?.impact||0),0));
+    currentClaim.risk=projected;
+    currentClaim.status="Ready";
+    currentClaim.priority="Low";
+    currentClaim.factor="Validated";
+    highlightedClaimId=currentClaim.id;
+    renderClaims();renderQueue();renderHistory();
+    showToast(`Claim ${currentClaim.id} is ready for submission.`);
+    setTimeout(()=>openView("dashboard"),650);
+  }
+  // --- FIX 3: actually filter the queue by claim.factor ---
+  function openRiskQueue(factor){
+    activeRiskFactor=factor;
+    openView("queue");
+    renderQueue();
+    showToast(`Showing claims associated with ${factor} risk.`);
+  }
+  function resetAnalysis(){document.getElementById("riskResult").classList.add("hidden");document.getElementById("claimWorkspace").classList.remove("hidden");}
+  document.addEventListener("DOMContentLoaded",()=>{lucide.createIcons();renderClaims();renderQueue();renderHistory();renderReasons();initTrendChart();});
+</script>
+
+  </body>
+</html>
